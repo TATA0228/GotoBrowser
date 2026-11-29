@@ -22,6 +22,41 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
 
+      - name: Patch dummy google-services.json for Debug build
+        run: |
+          mkdir -p app/src/debug
+          cat << 'EOF' > app/src/debug/google-services.json
+          {
+            "project_info": {
+              "project_number": "000000000000",
+              "project_id": "gotobrowser-dummy",
+              "storage_bucket": "gotobrowser-dummy.appspot.com"
+            },
+            "client": [
+              {
+                "client_info": {
+                  "mobilesdk_app_id": "1:000000000000:android:0000000000000000000000",
+                  "android_client_info": {
+                    "package_name": "com.antest1.gotobrowser"
+                  }
+                },
+                "oauth_client": [],
+                "api_key": [
+                  {
+                    "current_key": "AIzaSyDummyKeyForLocalBuildOnly000000000"
+                  }
+                ],
+                "services": {
+                  "appinvite_service": {
+                    "other_platform_oauth_client": []
+                  }
+                }
+              }
+            ],
+            "configuration_version": "1"
+          }
+          EOF
+
       - name: Make gradlew executable
         run: chmod +x ./gradlew
 

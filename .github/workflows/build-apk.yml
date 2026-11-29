@@ -57,6 +57,65 @@ jobs:
           }
           EOF
 
+      - name: Inject Secrets & Hook KcCloudSyncBridge
+        env:
+          KC_LAB_URL: ${{ secrets.KC_LAB_URL }}
+          KC_USER_EMAIL: ${{ secrets.KC_USER_EMAIL }}
+          KC_USER_PASSWORD: ${{ secrets.KC_USER_PASSWORD }}
+        run: |
+          python3 - << 'PYEOF'
+          import os
+
+          bridge_path = "app/src/main/java/com/antest1/gotobrowser/Helpers/KcCloudSyncBridge.java"
+          if os.path.exists(bridge_path):
+              with open(bridge_path, "r", encoding="utf-8") as f:
+                  src = f.read()
+              src = src.replace("__KC_LAB_URL__", (os.environ.get("KC_LAB_URL") or "").replace('"', '\\"'))
+              src = src.replace("__KC_USER_EMAIL__", (os.environ.get("KC_USER_EMAIL") or "").replace('"', '\\"'))
+              src = src.replace("__KC_USER_PASSWORD__", (os.environ.get("KC_USER_PASSWORD") or "").replace('"', '\\"'))
+              with open(bridge_path, "w", encoding="utf-8") as f:
+                  f.write(src)
+              print("Injected secrets into KcCloudSyncBridge.java")
+          else:
+              print("WARNING: KcCloudSyncBridge.java not found!")
+
+          hooked_files = 0
+          total_hooks = 0
+          for root, _, files in os.walk("app/src/main"):
+              for fn in files:
+                  if not fn.endswith(".java") or fn == "KcCloudSyncBridge.java":
+                      continue
+                  fp = os.path.join(root, fn)
+                  try:
+                      with open(fp, "r", encoding="utf-8") as f:
+                          txt = f.read()
+                  except Exception:
+                      continue
+                  if "/kcsapi/" in txt and "KcCloudSyncBridge" not in txt:
+                      lines = txt.splitlines()
+                      out_lines = []
+                      injected_import = False
+                      file_hooks = 0
+                      for line in lines:
+                          if not injected_import and line.startswith("package "):
+                              out_lines.append(line)
+                              out_lines.append("import com.antest1.gotobrowser.Helpers.KcCloudSyncBridge;")
+                              injected_import = True
+                              continue
+                          out_lines.append(line)
+                          low = line.lower()
+                          if ("svdata=" in low or "kcsapi" in low) and any(k in low for k in ["response", "body", "content", "data", "json"]):
+                              out_lines.append("try { KcCloudSyncBridge.forwardKcsApi(url, null, String.valueOf(response)); } catch (Throwable ignored) {}")
+                              file_hooks += 1
+                      if file_hooks > 0:
+                          with open(fp, "w", encoding="utf-8") as f:
+                              f.write("\n".join(out_lines) + "\n")
+                          hooked_files += 1
+                          total_hooks += file_hooks
+                          print(f"Hooked {fp} ({file_hooks} places)")
+          print(f"Hooked files: {hooked_files}, Total hooks injected: {total_hooks}")
+          PYEOF
+
       - name: Make gradlew executable
         run: chmod +x ./gradlew
 

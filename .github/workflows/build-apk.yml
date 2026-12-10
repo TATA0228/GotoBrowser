@@ -57,7 +57,7 @@ jobs:
           }
           EOF
 
-      - name: Inject Secrets & Hook KcsInterface
+      - name: Inject Secrets into KcCloudSyncBridge
         env:
           KC_LAB_URL: ${{ secrets.KC_LAB_URL }}
           KC_USER_EMAIL: ${{ secrets.KC_USER_EMAIL }}
@@ -66,7 +66,7 @@ jobs:
           python3 - << 'PYEOF'
           import os, sys
 
-          # 1. 注入 Secrets 到 KcCloudSyncBridge.java
+          # 注入 Secrets 到 KcCloudSyncBridge.java
           bridge_path = "app/src/main/java/com/antest1/gotobrowser/Helpers/KcCloudSyncBridge.java"
           if not os.path.exists(bridge_path):
               print("ERROR: KcCloudSyncBridge.java not found!")
@@ -80,36 +80,6 @@ jobs:
           with open(bridge_path, "w", encoding="utf-8") as f:
               f.write(b_src)
           print("OK: Injected secrets into KcCloudSyncBridge.java")
-
-          # 2. 精準掛載到 KcsInterface.java 的 kcs_xhr_intercept
-          kcs_path = "app/src/main/java/com/antest1/gotobrowser/Browser/KcsInterface.java"
-          with open(kcs_path, "r", encoding="utf-8") as f:
-              k_src = f.read()
-
-          import_stmt = "import com.antest1.gotobrowser.Helpers.KcCloudSyncBridge;"
-          if import_stmt not in k_src:
-              k_src = k_src.replace(
-                  "package com.antest1.gotobrowser.Browser;",
-                  "package com.antest1.gotobrowser.Browser;\n" + import_stmt,
-                  1
-              )
-
-          anchor = "handler.post(() -> processXHR(url, requestHeader, responseRaw));"
-          hook_call = "KcCloudSyncBridge.forwardKcsApi(url, requestHeader, responseRaw);"
-          if anchor not in k_src:
-              print("ERROR: Anchor line not found in KcsInterface.java!")
-              sys.exit(1)
-
-          if hook_call not in k_src:
-              k_src = k_src.replace(
-                  anchor,
-                  anchor + "\n                " + hook_call,
-                  1
-              )
-
-          with open(kcs_path, "w", encoding="utf-8") as f:
-              f.write(k_src)
-          print("OK: Hooked KcsInterface.java successfully!")
           PYEOF
 
       - name: Make gradlew executable

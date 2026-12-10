@@ -14,6 +14,7 @@ import android.webkit.JavascriptInterface;
 
 import com.antest1.gotobrowser.Activity.BrowserActivity;
 import com.antest1.gotobrowser.ContentProvider.KcaPacketStore;
+import com.antest1.gotobrowser.Helpers.KcCloudSyncBridge;
 import com.antest1.gotobrowser.Helpers.KcUtils;
 import com.antest1.gotobrowser.R;
 import com.antest1.gotobrowser.Subtitle.SubtitleProviderUtils;
@@ -77,6 +78,9 @@ public class KcsInterface {
         if (isGameHost(host)) {
             if (url.contains("kcsapi") && responseRaw.contains("svdata=")) {
                 Log.e("GOTO-XHR", host + " " + url + " - " + isDevtoolsEnabled());
+                if (!url.contains("api_start2")) {
+                    KcCloudSyncBridge.forwardKcsApi(url, maskApiToken(requestHeader), responseRaw);
+                }
                 handler.post(() -> processXHR(url, requestHeader, responseRaw));
             }
         }
